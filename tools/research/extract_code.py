@@ -1,6 +1,6 @@
 """Extract the game's decompressed code.bin and exheader from a *decrypted* .3ds dump.
 
-Usage: python tools/extract_code.py <file.3ds> <out_dir>
+Usage: python tools/research/extract_code.py <file.3ds> <out_dir>
 
 Writes code.bin (loaded at 0x00100000) and exheader.bin, and prints the segment layout.
 """

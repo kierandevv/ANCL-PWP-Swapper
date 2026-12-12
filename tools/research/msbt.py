@@ -1,6 +1,6 @@
 """Read ACNL .umsbt files (several MSBT files glued together, one per language).
 
-Usage: python tools/msbt.py <file.umsbt> [lang_index] [search text]
+Usage: python tools/research/msbt.py <file.umsbt> [lang_index] [search text]
 Prints `index  label  text` for every message (or just the matching ones).
 """
 import struct

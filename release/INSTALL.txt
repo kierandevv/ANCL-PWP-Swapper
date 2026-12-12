@@ -1,0 +1,62 @@
+PWP Swapper v1.0.0 by @kierandevv
+Animal Crossing New Leaf - Welcome amiibo, EUR 0004000000198F00
+
+This is a modified Vapecord plugin. Back up your save, current plugin,
+Vapecord folder and mods first. Use one .3gx for the game. Test offline.
+Do not mix mods replacing the same Strc/fobj files.
+
+AZAHAR ON WINDOWS (default data folder)
+1. Close Azahar completely. Extract the entire ZIP to a writable folder.
+   Merge the contents of SD into %APPDATA%\Azahar\sdmc.
+   Existing Live users can skip to step 4. Keep the Live files in place.
+2. Install Python 3.10 or later. Use your own clean, extracted EUR Welcome
+   amiibo RomFS containing Strc\fobj. No executable or source tree needed.
+   Open PowerShell in the extracted ZIP folder. Run these commands to link
+   the SD folder to Azahar's mod folder. If the mods\...\romfs folder already
+   exists, skip the junction command if already linked. Otherwise stop and
+   back up and move the old mod folder first. Never overwrite a real folder.
+
+   $az = "$env:APPDATA\Azahar"
+   $sd = "$az\sdmc\luma\titles\0004000000198F00\romfs"
+   $mods = "$az\load\mods\0004000000198F00"
+   New-Item -ItemType Directory -Force -Path $sd,$mods
+   New-Item -ItemType Junction -Path "$mods\romfs" -Target $sd
+
+3. Replace the example path below with your clean RomFS folder.
+
+   python .\Azahar\azahar_live.py --romfs "D:\MyDump\romfs" --install
+
+   Add --migrate only to retain known older PWP Swapper replacements.
+   Existing replacements are backed up in local\backups in this folder.
+   To verify, repeat the command without --install or --migrate.
+   Allow 60 MB free. Keep all 318 files in place during emulation.
+   For a failed setup, close Azahar and restore your pre-install backup
+   before retrying. Keep the installer backup somewhere safe.
+4. Enable plugin loading and the game's RomFS mod in Azahar. Start the game.
+
+NINTENDO 3DS (experimental, unverified)
+Enable Luma game patching and plugin loading. Merge the contents of SD into
+the SD card root. Do not run the Azahar tool or copy emulator Live files.
+The console uses standard LayeredFS replacements.
+
+PLAY
+In Vapecord open Misc > PWP Swapper. Choose a project and enter a hex ID.
+Try 3094 GameCube drawer, 2C80 Throne, 2C94 Master Sword or 2C9D Big festive tree.
+Confirm the item, then select a size. B keeps the size after item confirmation.
+B on the project list applies starred changes. Your last choice per project
+wins. Close Vapecord outdoors while offline to refresh, or re-enter town.
+Rebuild current swap regenerates an older model. Revert restores a project.
+Collision and gameplay stay the same. Animated parts and lighting may vary.
+
+REMOVE
+Revert all swaps first and close the game. Restore your backed-up plugin,
+Vapecord data and mods. Replacing the plugin alone leaves model overrides.
+On Azahar restore the pre-install Strc/fobj folder and remove only the
+PWPLive/0004000000198F00 data and junction created for this installation.
+Preserve unrelated mods and the junction target. Restore PWPSwapper.txt
+from your backup or remove it if this was your first install.
+
+Source and support https://github.com/kierandevv/ANCL-PWP-Swapper
+Built on RedShyGuy's Vapecord and CTRPluginFramework by The Pixellizer Group
+with the Vapecord fork. See licenses/ for terms. Free, noncommercial.
+Unaffiliated with Nintendo.

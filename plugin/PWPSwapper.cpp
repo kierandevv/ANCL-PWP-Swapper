@@ -25,6 +25,7 @@ namespace CTRPluginFramework {
 		struct Swap {
 			u16 itemId;
 			float scale;
+			bool rebuild = false;
 		};
 
 		// buildingId -> swap
@@ -120,16 +121,19 @@ namespace CTRPluginFramework {
 
 		// ------------------------------------------------------------------ saved swaps
 
-		void LoadSwaps() {
-			if (g_loaded)
-				return;
-			g_loaded = true;
+		bool LoadSwaps() {
+			if (g_loaded) return true;
+			const std::string backup = std::string(CONFIG_PATH) + ".bak";
+			if (!File::Exists(CONFIG_PATH)) {
+				if (!File::Exists(backup)) return g_loaded = true;
+				if (File::Rename(backup, CONFIG_PATH) != File::SUCCESS) return false;
+			}
 			File file;
 			if (File::Open(file, CONFIG_PATH, File::READ) != File::SUCCESS)
-				return;
-			if (!file.GetSize() || file.GetSize() > 8192) return;
+				return false;
+			if (!file.GetSize() || file.GetSize() > 8192) return false;
 			std::string text(file.GetSize(), '\0');
-			if (file.Read(&text[0], text.size()) != File::SUCCESS || file.Tell() != text.size()) return;
+			if (file.Read(&text[0], text.size()) != File::SUCCESS || file.Tell() != text.size()) return false;
 			file.Close();
 
 			size_t pos = 0;
@@ -145,6 +149,21 @@ namespace CTRPluginFramework {
 						if (valid == scale) g_swaps[building] = { static_cast<u16>(item), scale };
 				}
 			}
+			g_loaded = true;
+			return true;
+		}
+
+		// Stage the entire list before moving the last good copy out of the way.
+		bool CommitList(const std::string &text) {
+			const std::string path = CONFIG_PATH, tmp = path + ".tmp", backup = path + ".bak";
+			if (!WriteSD(tmp, std::vector<u8>(text.begin(), text.end()))) return false;
+			if (File::Exists(path)) {
+				if (File::Exists(backup) && File::Remove(backup) != File::SUCCESS) return false;
+				if (File::Rename(path, backup) != File::SUCCESS) return false;
+			}
+			if (File::Rename(tmp, path) == File::SUCCESS) return true;
+			if (File::Exists(backup)) File::Rename(backup, path);
+			return false;
 		}
 
 		void SaveSwaps() {
@@ -152,7 +171,7 @@ namespace CTRPluginFramework {
 			for (const auto &s : g_swaps)
 				text += Utils::Format("%02X %04X %.2f\n", s.first, s.second.itemId, s.second.scale);
 			CreateDirs("E:/Vapecord");
-			if (!WriteSD(CONFIG_PATH, std::vector<u8>(text.begin(), text.end())))
+			if (!CommitList(text))
 				Prompt("The project files changed, but the swap list could not be saved.");
 		}
 
@@ -169,16 +188,12 @@ namespace CTRPluginFramework {
 		}
 
 		bool LiveMode() {
-			return IsEmulator() && File::Exists(LiveRoot() + "ready-v1");
+			return IsEmulator() && File::Exists(LiveRoot() + "ready-v1") == 1;
 		}
 
 		// Keep the pending refresh across exits from the PWP submenu.
 		std::string pendingChange;
 		void QueueRefresh(const std::string &done) {
-			if (IsEmulator() && !LiveMode()) {
-				Prompt(done + "\n\nRestart the game to see it.");
-				return;
-			}
 			pendingChange = done;
 		}
 
@@ -263,7 +278,7 @@ namespace CTRPluginFramework {
 			}
 
 			bool written;
-			if (LiveMode()) written = UpdateLive(p, &data, &season);
+			if (IsEmulator()) written = UpdateLive(p, &data, &season);
 			else {
 				CreateDirs(LayeredDir(p) + "/Textures");
 				written = WriteSD(LayeredFile(p), data);
@@ -282,7 +297,7 @@ namespace CTRPluginFramework {
 		}
 
 		void RevertSwap(const PWP &p) {
-			if (LiveMode()) {
+			if (IsEmulator()) {
 				if (!UpdateLive(p, nullptr, nullptr)) {
 					Prompt("Couldn't restore the original live files.");
 					return;
@@ -291,13 +306,7 @@ namespace CTRPluginFramework {
 			else for (const auto &f : SwapFiles(p)) {
 				if (!File::Exists(f.first))
 					continue;
-				// On an emulator, put the project's own file back rather than deleting one the
-				// emulator may still have listed. The copy is identical to the game's, so it's
-				// harmless to leave there.
-				std::vector<u8> original;
-				bool ok = IsEmulator() ? (ReadRomfs(f.second, original) && WriteSD(f.first, original))
-				                       : File::Remove(f.first) == File::SUCCESS;
-				if (!ok) {
+				if (File::Remove(f.first) != File::SUCCESS) {
 					Prompt("Couldn't restore all project files. Please retry Revert.");
 					return;
 				}
@@ -362,7 +371,7 @@ namespace CTRPluginFramework {
 
 			if (swapped) {
 				Keyboard kb(Utils::Format("%s -> %s (%s)", p.name, ItemName(itemId).c_str(), ScaleText(scale).c_str()),
-				            { "Change item", "Change size", "Revert to the project" });
+				            { "Change item", "Change size", "Revert to the project", "Rebuild current swap" });
 				switch (kb.Open()) {
 					case 0:
 						if (!AskItem(p, itemId)) return;
@@ -374,6 +383,9 @@ namespace CTRPluginFramework {
 						break;
 					case 2:
 						choices.erase(it);
+						return;
+					case 3:
+						it->second.rebuild = true;
 						return;
 					default:
 						return;
@@ -390,7 +402,7 @@ namespace CTRPluginFramework {
 			auto before = g_swaps.find(id);
 			auto after = choices.find(id);
 			if (after == choices.end()) return before != g_swaps.end();
-			return before == g_swaps.end() || before->second.itemId != after->second.itemId ||
+			return after->second.rebuild || before == g_swaps.end() || before->second.itemId != after->second.itemId ||
 			       before->second.scale != after->second.scale;
 		}
 	}
@@ -413,7 +425,14 @@ namespace CTRPluginFramework {
 	}
 
 	void PWPSwapperMenu(MenuEntry *entry) {
-		LoadSwaps();
+		if (IsEmulator() && !LiveMode()) {
+			Prompt("Close Azahar and run the Live setup in INSTALL.txt first. No files changed.");
+			return;
+		}
+		if (!LoadSwaps()) {
+			Prompt("Couldn't read Vapecord/PWPSwapper.txt. Check the SD card before editing.");
+			return;
+		}
 		// Keep only IDs and scales while editing. No intermediate model is installed.
 		Choices choices = g_swaps;
 		int selected = 0;
@@ -444,6 +463,10 @@ namespace CTRPluginFramework {
 		// The list keyboard has been destroyed, leaving room for conversion.
 		for (const PWP &p : PWPs) {
 			if (!Changed(choices, p.buildingId)) continue;
+			if (IsEmulator() && !LiveMode()) {
+				Prompt("Live files unavailable. Check the SD card.");
+				return;
+			}
 			auto it = choices.find(p.buildingId);
 			if (it == choices.end()) RevertSwap(p);
 			else ApplySwap(p, it->second.itemId, it->second.scale);

@@ -1,5 +1,7 @@
 # Build and installation
 
+For a prebuilt download follow [the player instructions](../release/INSTALL.txt). The steps below are for developers.
+
 ## Windows build
 
 Install Git for Windows, Python 3.10 or newer, devkitPro at `C:\devkitPro` with devkitARM and libctru, and the Windows version of 3gxtool in `C:\devkitPro\tools\bin`. Run these commands from the project root in a fresh checkout.
@@ -42,6 +44,10 @@ New-Item -ItemType Junction -Path "$mods\romfs" -Target $sd
 python tools/azahar_live.py --install
 ```
 
-Run the installer only once. It backs up existing replacements and the plugin under `local/backups/before-azahar-live/`, stores clean originals for Revert under `sdmc:/Vapecord/PWPLive/`, and prepares 318 fixed-size files. Run `python tools/azahar_live.py` without arguments to check the installation. For plugin updates use `.\build.ps1 -Install`.
+Run the installer only once. To import known older PWP swaps, add `--migrate` after checking for conflicts. It backs up existing replacements and the plugin under `local/backups/before-azahar-live/`, stores clean originals for Revert under `sdmc:/Vapecord/PWPLive/`, and prepares 318 fixed-size files. Run `python tools/azahar_live.py` without arguments to check the installation. For plugin updates use `.\build.ps1 -Install`.
 
 [Azahar's LayeredFS](https://github.com/azahar-emu/azahar/blob/219d743/src/core/file_sys/layered_fs.cpp) indexes file sizes at startup and reopens the files on reads. Live mode rewrites each slot in place, padding outside the CGFX length. Do not delete these files during emulation.
+
+## Packaging
+
+After building, run `python tools/package_release.py` with Git for Windows on PATH. This checks the pinned Vapecord assets, builds the player ZIP and checksum under `dist/` and prepares a local `dist/GameBanana/` folder. Edit public copy in `release/`. Keep screenshots, archives and backups out of Git. Optional dump inspection tools live in `tools/research/`.

@@ -1,6 +1,6 @@
 """Disassemble ARM code from the game's code.bin (loaded at 0x100000).
 
-Usage: python tools/armdis.py <start_addr> [count]       e.g. python tools/armdis.py 0x2278a0 60
+Usage: python tools/research/armdis.py <start_addr> [count]       e.g. python tools/research/armdis.py 0x2278a0 60
 Annotates literal-pool loads and ADRs that point at strings.
 """
 import struct
@@ -9,7 +9,7 @@ import os
 
 import capstone
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 CODE = open(os.path.join(ROOT, "game", "exefs", "code.bin"), "rb").read()
 BASE = 0x100000
 
