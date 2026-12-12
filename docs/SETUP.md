@@ -24,11 +24,11 @@ Place your own extracted EUR Welcome amiibo RomFS at `game/romfs/` and decompres
 
 The script uses P: for paths with spaces. It runs `tools/prepare.py`, applies the integration patch, copies the four files from `plugin/` to the dedicated Vapecord build checkout and generates the missing item table locally. Edit sources in `plugin/` because the build replaces those copies in Vapecord. Regenerate tables explicitly with `python tools/gen_tables.py` if the dump changes.
 
-The output is `Vapecord/Vapecord_Public.3gx`. The `-Install` switch also copies the plugin into the default Azahar EUR WA plugin directory. It does not prepare Live mode.
+The output is `Vapecord/Vapecord_Public.3gx`. The `-Install` switch also copies the plugin into the default Azahar EUR WA plugin directory. Pass `-TitleId 0004000000086300` for USA, for example. It does not prepare Live mode.
 
 ## Azahar Live
 
-Close Azahar. The Windows helper targets the default Azahar data folder and title ID `0004000000198F00`. The following folders must point to the same directory.
+Close Azahar. The Windows helper targets the default Azahar data folder and defaults to EUR WA for development. For another edition substitute the matching title ID throughout the example and use `python tools/azahar_live.py --install --title 0004000000086300 --romfs "D:\USA\romfs"` with your matching dump. Use the same arguments without `--install` to verify. The following folders must point to the same directory.
 
 - `%APPDATA%\Azahar\load\mods\0004000000198F00\romfs`
 - `%APPDATA%\Azahar\sdmc\luma\titles\0004000000198F00\romfs`
@@ -44,7 +44,7 @@ New-Item -ItemType Junction -Path "$mods\romfs" -Target $sd
 python tools/azahar_live.py --install
 ```
 
-Run the installer only once. To import known older PWP swaps, add `--migrate` after checking for conflicts. It backs up existing replacements and the plugin under `local/backups/before-azahar-live/`, stores clean originals for Revert under `sdmc:/Vapecord/PWPLive/`, and prepares 318 fixed-size files. Run `python tools/azahar_live.py` without arguments to check the installation. For plugin updates use `.\build.ps1 -Install`.
+Run the installer only once. To import known older PWP swaps, add `--migrate` after checking for conflicts. It backs up existing replacements and the plugin under `local/backups/before-azahar-live/<TitleID>/`, stores clean originals for Revert under `sdmc:/Vapecord/PWPLive/`, and prepares 318 fixed-size files. Run `python tools/azahar_live.py` without arguments to check the installation. For plugin updates use `.\build.ps1 -Install`.
 
 [Azahar's LayeredFS](https://github.com/azahar-emu/azahar/blob/219d743/src/core/file_sys/layered_fs.cpp) indexes file sizes at startup and reopens the files on reads. Live mode rewrites each slot in place, padding outside the CGFX length. Do not delete these files during emulation.
 

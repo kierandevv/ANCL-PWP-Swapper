@@ -21,16 +21,16 @@ Headwear, face accessories and umbrellas stand upright and centred. At 1× the l
 
 ## Installation
 
-Download the [release ZIP](https://github.com/kierandevv/ANCL-PWP-Swapper/releases/latest) and follow [INSTALL.txt](release/INSTALL.txt). Back up saves, plugins and mods first. This is a modified Vapecord build for **EUR (0004000000086400)** and **EUR Welcome amiibo (0004000000198F00)**.
+Download the [release ZIP](https://github.com/kierandevv/ANCL-PWP-Swapper/releases/latest) and follow [INSTALL.txt](release/INSTALL.txt). Back up saves, plugins and mods first. This modified Vapecord package includes all nine [title IDs](release/INSTALL.txt) for EUR, USA, JPN and KOR (original with the Welcome amiibo update or Welcome amiibo edition), plus Welcome Luxury.
 
-- **Azahar on Windows (EUR WA)** — Copy the contents of SD to sdmc. Prepare Live mode with **Setup Azahar.cmd**, Python 3.10+ and a clean extracted RomFS. Existing Live users can update just the plugin. The swapper blocks edits on unprepared emulators to protect originals.
+- **Azahar on Windows** — Copy the contents of SD to sdmc. Prepare Live mode with **Setup Azahar.cmd**, Python 3.10+ and a clean extracted RomFS matching the title ID you select. Repeat for each game. Existing Live users can update just the plugin. The swapper blocks edits on unprepared emulators to protect originals.
 - **Nintendo 3DS** — Enable Luma game patching and plugin loading. Copy the contents of SD to the card root. Keep the emulator's padded replacement files off the console.
 
-For development see [Build and installation](docs/SETUP.md). The swap list lives at `sdmc:/Vapecord/PWPSwapper.txt`. The plugin writes model and seasonal texture replacements under `sdmc:/luma/titles/<TitleID>/romfs/Strc/fobj/`. Avoid other mods that replace those same files.
+For development see [Build and installation](docs/SETUP.md). The swap list lives at `sdmc:/Vapecord/PWPSwapper-<TitleID>.txt`. The plugin writes model and seasonal texture replacements under `sdmc:/luma/titles/<TitleID>/romfs/Strc/fobj/`. Avoid other mods that replace those same files.
 
 ## Verification
 
-The four examples above and multiple edits before closing the menu were tested in Azahar 2126.2 on EUR Welcome amiibo. Standard EUR with the Welcome amiibo update was tested on real 3DS. Other regions remain unverified. See [tests and limitations](docs/TESTING.md).
+The four examples above and multiple edits before closing the menu were tested in Azahar 2126.2 on EUR Welcome amiibo. Standard EUR with the Welcome amiibo update was tested on real 3DS. The installer was exercised for all nine IDs with one EUR WA dump. The lookup tables still use EUR WA model names. Other editions and regions need gameplay verification. See [tests and limitations](docs/TESTING.md).
 
 ## Credits and licence
 

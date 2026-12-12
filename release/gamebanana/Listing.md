@@ -10,11 +10,12 @@ Press B on the project list to apply the starred changes. Only your last confirm
 
 ## Installation and compatibility
 
-Extract PWP-Swapper-v1.0.1.zip and follow INSTALL.txt. Back up your save, plugins and mods first. This includes a modified Vapecord plugin. Use only one plugin for this game.
+Extract PWP-Swapper-v1.1.0.zip and follow INSTALL.txt. Back up your save, plugins and mods first. This includes a modified Vapecord plugin. Use only one plugin for this game.
 
 - Tested on EUR Welcome amiibo (0004000000198F00) in Azahar 2126.2. Live setup on Windows requires Python 3.10+ and your own clean extracted RomFS.
-- Tested on real 3DS with standard EUR (0004000000086400) and the Welcome amiibo update. Copy the contents of **SD** to the card root. Enable Luma game patching and plugin loading. Both European plugin folders are included.
-- New Azahar users can double-click **Setup Azahar.cmd** after copying the contents of SD to sdmc. Existing Live users can skip setup.
+- Tested on real 3DS with standard EUR (0004000000086400) and the Welcome amiibo update. Copy the contents of **SD** to the card root. Enable Luma game patching and plugin loading. All nine Vapecord title folders are included.
+- New Azahar users can double-click **Setup Azahar.cmd** after copying the contents of SD to sdmc. Match the title ID and choose that game's clean RomFS. Existing Live users can skip setup.
+- The installer covers EUR, USA, JPN and KOR originals with the update, their Welcome amiibo editions and Welcome Luxury. Each title has a separate swap list. Versions outside the two tested combinations still need in-game verification. The model tables use EUR WA data.
 - Large models may overlap scenery. Lighting, animations and reflections may vary. Avoid conflicting project replacements.
 
 ## Credits

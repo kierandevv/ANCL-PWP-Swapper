@@ -1,5 +1,19 @@
-PWP Swapper v1.0.1 by @kierandevv
-Animal Crossing New Leaf - European versions
+PWP Swapper v1.1.0 by @kierandevv
+Animal Crossing New Leaf - all nine Vapecord title IDs
+
+  Region Original + WA update Welcome amiibo edition
+  EUR    0004000000086400     0004000000198F00
+  USA    0004000000086300     0004000000198E00
+  JPN    0004000000086200     0004000000198D00
+  KOR    0004000000086500     0004000000199000
+  Welcome Luxury (EUR)        00040000004C5700
+
+Match the full game ID. Original editions need the Welcome amiibo update.
+Use the clean extracted RomFS for the edition you select. Setup checks the
+project files but cannot identify the region from the folder alone.
+The original EUR game with the update was tested on 3DS and EUR Welcome
+amiibo on Azahar. Other editions need in-game testing. Item and project
+lookup tables come from EUR Welcome amiibo. Project names are in English.
 
 Extract the ZIP first. Back up your save, Vapecord folder, plugins and mods.
 This package includes Vapecord. Keep just one .3gx in each game's plugin
@@ -13,28 +27,26 @@ NINTENDO 3DS - QUICK INSTALL
 3. Launch the game. In Vapecord, open Misc Codes > PWP Swapper, immediately
    below Reload Room. No Azahar setup or RomFS dump is needed on 3DS.
 
-Already using the EUR test build? Replace just Vapecord_Public.3gx in
-luma/plugins/0004000000086400. Your swaps stay in place.
+UPDATING
+Replace only luma/plugins/<TitleID>/Vapecord_Public.3gx for each game
+you use. Skip Live setup for titles already prepared. Swaps are now saved
+in Vapecord/PWPSwapper-<TitleID>.txt. Keep the old PWPSwapper.txt until
+you've checked your existing swaps. Skip plugin folders for other games
+if you already use another plugin in them.
 
-Both plugin folders are included. The game selects the matching one.
-  0004000000086400   Original EUR with Welcome amiibo update (tested on 3DS)
-  0004000000198F00   EUR Welcome amiibo edition (tested on Azahar)
-If you use a different plugin for one edition, skip that edition's folder.
-The swap list is shared on the SD card. Use one edition per profile.
-
-AZAHAR ON WINDOWS - EUR WELCOME AMIIBO EDITION ONLY
+AZAHAR ON WINDOWS
 1. Close Azahar. Copy the contents of SD to %APPDATA%\Azahar\sdmc.
-   Existing Live installation? Update just the .3gx in the 0004000000198F00
-   folder and skip setup. Leave existing Live files in place.
+   Keep only your game's folder under luma/plugins if you prefer.
 2. For a new install, use Python 3.10+ with tkinter and python on PATH.
-   Double-click Setup Azahar.cmd. Select your clean extracted EUR WA romfs
-   folder containing Strc. Allow 60 MB free. Setup creates the mod link
+   Double-click Setup Azahar.cmd, select the matching title ID and choose
+   the game's clean extracted romfs folder containing Strc. Allow 60 MB free. Setup creates the mod link
    and prepares 318 slots. Keep those files in place during emulation.
+   Repeat for each additional edition using that edition's own dump.
 3. Enable plugin loading and the game's RomFS mod in Azahar. Start the game.
 
 Setup targets the default Azahar data folder. If the mod folder at
-load/mods/0004000000198F00/romfs already exists and is not linked to
-sdmc/luma/titles/0004000000198F00/romfs, setup stops. Back up and move any
+load/mods/<TitleID>/romfs already exists and is not linked to
+sdmc/luma/titles/<TitleID>/romfs, setup stops. Back up and move any
 conflicting mods before retrying. For older PWP Swapper overrides only,
 run this from the extracted folder to keep them and save a local backup.
 
@@ -57,8 +69,8 @@ REMOVE
 Revert all swaps first and close the game. Restore your backed-up plugin,
 Vapecord data and mods. Replacing the plugin alone leaves model overrides.
 On Azahar restore the pre-install Strc/fobj folder and remove only the
-PWPLive/0004000000198F00 data and junction created for this installation.
-Preserve unrelated mods and the junction target. Restore PWPSwapper.txt
+PWPLive/<TitleID> data and junction created for this installation.
+Preserve unrelated mods and the junction target. Restore PWPSwapper-<TitleID>.txt
 from your backup or remove it if this was your first install.
 
 Source and support https://github.com/kierandevv/ANCL-PWP-Swapper

@@ -1,18 +1,17 @@
-"""Package the EUR and EUR WA plugin without collecting anything from a player's SD."""
+"""Package all Vapecord New Leaf editions without collecting anything from a player's SD."""
 from hashlib import sha256
 from pathlib import Path
 from shutil import copyfile
 from subprocess import check_output, run
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
-from azahar_live import ROOT, BUILD, TID, project_names
+from azahar_live import ROOT, BUILD, TITLES, project_names
 from prepare import REV
 
 DIST = ROOT / "dist"
 RELEASE = ROOT / "release"
 UPSTREAM = ROOT / "Vapecord"
-TITLES = ("0004000000086400", TID)
-VERSION = "v1.0.1"
+VERSION = "v1.1.0"
 
 
 def files():
@@ -56,7 +55,7 @@ def main():
         for name, data in files():
             out.writestr(ZipInfo(name), data, compress_type=ZIP_DEFLATED)
     with ZipFile(archive) as check:
-        if check.testzip() or len(set(check.namelist())) != 327:
+        if check.testzip() or len(set(check.namelist())) != 315 + 6 * len(TITLES):
             raise RuntimeError("Package check failed")
     digest = sha256(archive.read_bytes()).hexdigest()
     archive.with_suffix(".zip.sha256").write_text(f"{digest}  {archive.name}\n", encoding="ascii")

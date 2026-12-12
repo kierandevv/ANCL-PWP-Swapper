@@ -1,4 +1,4 @@
-"""Prepare or verify Azahar live slots for this EUR WA dump while emulation is stopped."""
+"""Prepare or verify Azahar live slots for a selected New Leaf edition while emulation is stopped."""
 import argparse
 import os
 import re
@@ -7,16 +7,41 @@ import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-TID = "0004000000198F00"
+TITLES = {
+    "0004000000086400": "EUR - Original + update",
+    "0004000000198F00": "EUR - Welcome amiibo",
+    "0004000000086300": "USA - Original + update",
+    "0004000000198E00": "USA - Welcome amiibo",
+    "0004000000086200": "JPN - Original + update",
+    "0004000000198D00": "JPN - Welcome amiibo",
+    "0004000000086500": "KOR - Original + update",
+    "0004000000199000": "KOR - Welcome amiibo",
+    "00040000004C5700": "EUR - Welcome Luxury",
+}
+DEV_TITLE = "0004000000198F00"
 PACKAGED = (ROOT / "SD").is_dir()
 AZ = Path(os.environ.get("APPDATA", ".")) / "Azahar"
 SD = AZ / "sdmc"
-ROM = SD / "luma/titles" / TID / "romfs"
-LIVE = SD / "Vapecord/PWPLive" / TID
-READY = LIVE / "ready-v1"
-PLUGIN = SD / "luma/plugins" / TID / "Vapecord_Public.3gx"
-BUILD = ROOT / (Path("SD") / PLUGIN.relative_to(SD) if PACKAGED else "Vapecord/Vapecord_Public.3gx")
-BACKUP = ROOT / "local/backups/before-azahar-live"
+BUILD = ROOT / "Vapecord/Vapecord_Public.3gx"
+
+
+def choose_title(window):
+    from tkinter import ttk
+    selected = []
+    window.title("PWP Swapper - Choose game")
+    ttk.Label(window, text="Match the title ID shown in Azahar. Use the game's own clean RomFS.",
+              padding=12).pack()
+
+    def select(title):
+        selected.append(title)
+        window.quit()
+
+    for title, name in TITLES.items():
+        ttk.Button(window, text=f"{name}     ({title})", command=lambda t=title: select(t)
+                   ).pack(fill="x", padx=12, pady=3)
+    window.protocol("WM_DELETE_WINDOW", window.quit)
+    window.mainloop()
+    return selected[0] if selected else None
 
 
 def checked_write(path, data):
@@ -59,85 +84,114 @@ def projects():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--title", choices=TITLES, type=str.upper, help="16-digit game title ID")
     parser.add_argument("--install", action="store_true")
     parser.add_argument("--choose", action="store_true", help="Pick the RomFS folder in Windows")
-    parser.add_argument("--romfs", type=Path, default=None if PACKAGED else ROOT / "game/romfs",
-                        help="Your clean extracted EUR Welcome amiibo RomFS")
+    parser.add_argument("--romfs", type=Path,
+                        help="Clean extracted RomFS matching the selected title")
     parser.add_argument("--migrate", action="store_true", help="Keep existing PWP replacements")
     args = parser.parse_args()
     if args.choose:
         from tkinter import Tk, filedialog
         window = Tk()
+        args.title = args.title or choose_title(window)
+        if not args.title:
+            window.destroy()
+            parser.exit(1, "Setup cancelled.\n")
         window.withdraw()
-        folder = filedialog.askdirectory(title="Select clean EUR WA romfs containing Strc", mustexist=True)
+        folder = filedialog.askdirectory(title=f"{TITLES[args.title]} - choose clean romfs containing Strc",
+                                         mustexist=True)
         window.destroy()
         if not folder:
             parser.exit(1, "Setup cancelled.\n")
         args.romfs = Path(folder)
+    if PACKAGED and not args.title:
+        parser.error("Specify --title or use --choose to select a game")
+    title = args.title or DEV_TITLE
+    if not PACKAGED and title == DEV_TITLE and not args.romfs:
+        args.romfs = ROOT / "game/romfs"
+    print(f"{TITLES[title]} ({title})")
     if not args.romfs or not (args.romfs / "Strc/fobj").is_dir():
         parser.error("Choose your extracted romfs folder containing Strc/fobj")
+    rom = SD / "luma/titles" / title / "romfs"
+    live = SD / "Vapecord/PWPLive" / title
+    ready = live / "ready-v1"
+    plugin = SD / "luma/plugins" / title / "Vapecord_Public.3gx"
+    build_file = ROOT / "SD" / plugin.relative_to(SD) if PACKAGED else BUILD
+    backup = ROOT / "local/backups/before-azahar-live" / title
+    config = SD / "Vapecord" / f"PWPSwapper-{title}.txt"
     install = args.install
-    mods = AZ / "load/mods" / TID / "romfs"
+    mods = AZ / "load/mods" / title / "romfs"
     link_needed = install and PACKAGED and not os.path.lexists(mods)
-    if not link_needed and (not ROM.is_dir() or not mods.is_dir() or not ROM.samefile(mods)):
+    if not link_needed and (not rom.is_dir() or not mods.is_dir() or not rom.samefile(mods)):
         raise RuntimeError("Azahar mod folder is not linked. See INSTALL.txt. No files changed.")
     if install:
         tasks = subprocess.check_output(["tasklist.exe", "/fo", "csv", "/nh"])
         if b'azahar' in tasks.lower():
             raise RuntimeError("Close Azahar before installing")
-        if LIVE.exists() or BACKUP.exists():
+        if live.exists() or backup.exists():
             raise RuntimeError("Already prepared or backup present")
-    if not install and not READY.is_file():
+    if not install and not ready.is_file():
         raise RuntimeError("Live mode is not installed")
-    if args.romfs.resolve() == ROM.resolve():
+    if args.romfs.resolve() == rom.resolve():
         raise RuntimeError("Use a clean dump, not the mod folder")
     slots = []
     for path, capacity in projects():
-        original = payload((args.romfs / path).read_bytes(), capacity)
-        target = ROM / path
+        try:
+            original = payload((args.romfs / path).read_bytes(), capacity)
+        except (OSError, ValueError) as exc:
+            raise RuntimeError(f"Missing or incompatible {path} for {title}. "
+                               "Check your clean, updated RomFS. No files changed.") from exc
+        target = rom / path
         if install and target.exists() and not args.migrate:
             raise RuntimeError(f"Existing override at {target}. See migration instructions.")
         previous = target.read_bytes() if target.exists() else None
         current = previous if previous is not None else original
         padded = payload(current, capacity).ljust(capacity, b"\0")
         slots.append((path, original, padded, previous))
-        if READY.exists() and (previous is None or current != padded or (LIVE / path).read_bytes() != original):
+        if ready.exists() and (previous is None or current != padded or (live / path).read_bytes() != original):
             raise RuntimeError(f"Invalid live files for {path}")
     print(len(slots), "slots checked,", sum(len(d) for _, _, d, _ in slots), "bytes")
     if install:
-        build = BUILD.read_bytes()
+        build = build_file.read_bytes()
         if not build:
             raise RuntimeError("Empty plugin build")
-        if PACKAGED and (not PLUGIN.exists() or PLUGIN.read_bytes() != build):
+        if PACKAGED and (not plugin.exists() or plugin.read_bytes() != build):
             raise RuntimeError("Copy the contents of SD into Azahar's sdmc first")
         if link_needed:
-            ROM.mkdir(parents=True, exist_ok=True)
+            rom.mkdir(parents=True, exist_ok=True)
             mods.parent.mkdir(parents=True, exist_ok=True)
             subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
                             "New-Item -ItemType Junction -Path $env:PWP_LINK -Target $env:PWP_ROM "
                             "-ErrorAction Stop | Out-Null"], check=True,
-                           env=dict(os.environ, PWP_LINK=str(mods), PWP_ROM=str(ROM)))
-            if not ROM.samefile(mods):
+                           env=dict(os.environ, PWP_LINK=str(mods), PWP_ROM=str(rom)))
+            if not rom.samefile(mods):
                 raise RuntimeError("Could not verify the Azahar mod link")
-        BACKUP.mkdir(parents=True)
-        for source in (PLUGIN, SD / "Vapecord/PWPSwapper.txt"):
+        backup.mkdir(parents=True)
+        for source in (plugin, config, SD / "Vapecord/PWPSwapper.txt"):
             if source.exists():
-                checked_write(BACKUP / source.name, source.read_bytes())
+                checked_write(backup / source.name, source.read_bytes())
         for path, _, _, previous in slots:
             if previous is not None:
-                checked_write(BACKUP / path, previous)
+                checked_write(backup / path, previous)
         for path, original, _, _ in slots:
-            checked_write(LIVE / path, original)
+            checked_write(live / path, original)
         changed = []
         try:
             for path, _, padded, previous in slots:
-                changed.append((ROM / path, previous))
-                checked_write(ROM / path, padded)
+                changed.append((rom / path, previous))
+                checked_write(rom / path, padded)
             if not PACKAGED:
-                changed.append((PLUGIN, PLUGIN.read_bytes() if PLUGIN.exists() else None))
-                checked_write(PLUGIN, build)
-            checked_write(READY.with_suffix(".tmp"), b"1\n")
-            READY.with_suffix(".tmp").rename(READY)
+                changed.append((plugin, plugin.read_bytes() if plugin.exists() else None))
+                checked_write(plugin, build)
+            # A fresh Live install contains only originals. Do not inherit an old shared list.
+            if not config.exists() and not config.with_suffix(".txt.bak").exists():
+                legacy = SD / "Vapecord/PWPSwapper.txt"
+                initial = legacy.read_bytes() if args.migrate and legacy.is_file() else b"# PWP Swapper\n"
+                changed.append((config, None))
+                checked_write(config, initial)
+            checked_write(ready.with_suffix(".tmp"), b"1\n")
+            ready.with_suffix(".tmp").rename(ready)
         except Exception:
             for target, previous in reversed(changed):
                 if previous is None:
@@ -145,8 +199,8 @@ def main():
                 else:
                     checked_write(target, previous)
             raise
-    if READY.exists():
-        if PLUGIN.read_bytes() != BUILD.read_bytes():
+    if ready.exists():
+        if plugin.read_bytes() != build_file.read_bytes():
             raise RuntimeError("Installed plugin differs from local build")
         print("Live mode installed and plugin verified")
 

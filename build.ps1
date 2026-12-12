@@ -2,12 +2,16 @@
 #   .\build.ps1            build only
 #   .\build.ps1 -Install   build, then copy into Azahar's plugin folder
 #   .\build.ps1 -Clean     clean first
-param([switch]$Install, [switch]$Clean)
+param([switch]$Install, [switch]$Clean,
+    [ValidateSet('0004000000086200','0004000000086300','0004000000086400','0004000000086500',
+                 '0004000000198D00','0004000000198E00','0004000000198F00','0004000000199000',
+                 '00040000004C5700')]
+    [string]$TitleId = '0004000000198F00')
 $ErrorActionPreference = 'Stop'
 
 $root    = $PSScriptRoot
 $bash    = 'C:\devkitPro\msys2\usr\bin\bash.exe'
-$plugins = "$env:APPDATA\Azahar\sdmc\luma\plugins\0004000000198f00"
+$plugins = "$env:APPDATA\Azahar\sdmc\luma\plugins\$TitleId"
 $python = (Get-Command python.exe).Source
 if (Test-Path 'C:\Program Files\Git\cmd\git.exe') { $env:Path = "C:\Program Files\Git\cmd;$env:Path" }
 & $python "$root\tools\prepare.py"

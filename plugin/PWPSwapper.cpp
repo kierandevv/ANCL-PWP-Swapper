@@ -17,7 +17,11 @@ namespace CTRPluginFramework {
 	namespace {
 		using namespace PWPSwapperData;
 
-		constexpr const char *CONFIG_PATH = "E:/Vapecord/PWPSwapper.txt";
+		constexpr const char *LEGACY_CONFIG = "E:/Vapecord/PWPSwapper.txt";
+
+		std::string ConfigPath() {
+			return Utils::Format("E:/Vapecord/PWPSwapper-%016llX.txt", Process::GetTitleID());
+		}
 		constexpr const char *ROMFS_DEVICE = "pwprom";
 		const float SCALES[] = { 0.25f, 0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f, 2.25f, 2.5f, 2.75f, 3.0f };
 		constexpr int DEFAULT_SCALE_INDEX = 3; // 1.0x
@@ -123,13 +127,28 @@ namespace CTRPluginFramework {
 
 		bool LoadSwaps() {
 			if (g_loaded) return true;
-			const std::string backup = std::string(CONFIG_PATH) + ".bak";
-			if (!File::Exists(CONFIG_PATH)) {
-				if (!File::Exists(backup)) return g_loaded = true;
-				if (File::Rename(backup, CONFIG_PATH) != File::SUCCESS) return false;
+			std::string path = ConfigPath();
+			const std::string backup = path + ".bak";
+			if (!File::Exists(path) && File::Exists(backup) &&
+			    File::Rename(backup, path) != File::SUCCESS) return false;
+
+			// v1.0.x used one list. Only EUR WA had an official Live installer.
+			// Hardware can identify old replacements by their title-specific files.
+			const bool legacy = !File::Exists(path);
+			if (legacy) {
+				if (System::IsCitra() && Process::GetTitleID() != 0x0004000000198F00ULL) {
+					g_loaded = true;
+					return true;
+				}
+				path = LEGACY_CONFIG;
+				if (!File::Exists(path)) path += ".bak";
+				if (!File::Exists(path)) {
+					g_loaded = true;
+					return true;
+				}
 			}
 			File file;
-			if (File::Open(file, CONFIG_PATH, File::READ) != File::SUCCESS)
+			if (File::Open(file, path, File::READ) != File::SUCCESS)
 				return false;
 			if (!file.GetSize() || file.GetSize() > 8192) return false;
 			std::string text(file.GetSize(), '\0');
@@ -144,7 +163,9 @@ namespace CTRPluginFramework {
 				unsigned building, item;
 				float scale;
 				if (std::sscanf(line.c_str(), "%x %x %f", &building, &item, &scale) == 3 &&
-				    building <= 0xFF && item <= 0xFFFF && FindPWP(building) && ItemModel(item)) {
+				    building <= 0xFF && item <= 0xFFFF && ItemModel(item)) {
+					const PWP *project = FindPWP(building);
+					if (!project || (legacy && File::Exists(LayeredFile(*project)) != 1)) continue;
 					for (float valid : SCALES)
 						if (valid == scale) g_swaps[building] = { static_cast<u16>(item), scale };
 				}
@@ -155,7 +176,7 @@ namespace CTRPluginFramework {
 
 		// Stage the entire list before moving the last good copy out of the way.
 		bool CommitList(const std::string &text) {
-			const std::string path = CONFIG_PATH, tmp = path + ".tmp", backup = path + ".bak";
+			const std::string path = ConfigPath(), tmp = path + ".tmp", backup = path + ".bak";
 			if (!WriteSD(tmp, std::vector<u8>(text.begin(), text.end()))) return false;
 			if (File::Exists(path)) {
 				if (File::Exists(backup) && File::Remove(backup) != File::SUCCESS) return false;
@@ -430,7 +451,7 @@ namespace CTRPluginFramework {
 			return;
 		}
 		if (!LoadSwaps()) {
-			Prompt("Couldn't read Vapecord/PWPSwapper.txt. Check the SD card before editing.");
+			Prompt("Couldn't read the swap list for this title. Check the SD card before editing.");
 			return;
 		}
 		// Keep only IDs and scales while editing. No intermediate model is installed.
