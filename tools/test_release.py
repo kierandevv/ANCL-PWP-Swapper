@@ -7,7 +7,7 @@ import tempfile
 from pathlib import Path
 from zipfile import ZipFile
 
-from package_release import DIST, ROOT, TID, VERSION
+from package_release import DIST, ROOT, TID, TITLES, VERSION, BUILD
 
 
 def main():
@@ -15,14 +15,17 @@ def main():
         base = Path(folder)
         with ZipFile(DIST / f"PWP-Swapper-{VERSION}.zip") as archive:
             archive.extractall(base)
+        for title in TITLES:
+            plugins = base / "SD/luma/plugins" / title
+            assert (plugins / "Vapecord_Public.3gx").read_bytes() == BUILD.read_bytes()
+            assert len(list((plugins / "snd").glob("*.bcwav"))) == 5
+        assert (base / "Setup Azahar.cmd").is_file()
         az = base / "Azahar"
         sd = az / "sdmc"
         shutil.copytree(base / "SD", sd)
         rom = sd / "luma/titles" / TID / "romfs"
         link = az / "load/mods" / TID / "romfs"
         rom.mkdir(parents=True)
-        link.parent.mkdir(parents=True)
-        subprocess.run(["cmd.exe", "/d", "/c", "mklink", "/J", str(link), str(rom)], check=True)
         clean = ROOT / "game/romfs"
 
         def run(*args, error=None):
@@ -41,9 +44,14 @@ def main():
         target.parent.mkdir(parents=True)
         original = (clean / path).read_bytes()
         target.write_bytes(original)
+        link.mkdir(parents=True)
+        run("--install", error="not linked")
+        link.rmdir()
         run("--install", error="Existing override")
+        assert not link.exists()
         assert target.read_bytes() == original
         run("--install", "--migrate")
+        assert link.samefile(rom)
         assert (base / "local/backups/before-azahar-live" / path).read_bytes() == original
         assert len(list(rom.rglob("*.bcres"))) == 318
         run()

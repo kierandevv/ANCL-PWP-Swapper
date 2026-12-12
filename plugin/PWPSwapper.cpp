@@ -371,7 +371,7 @@ namespace CTRPluginFramework {
 
 			if (swapped) {
 				Keyboard kb(Utils::Format("%s -> %s (%s)", p.name, ItemName(itemId).c_str(), ScaleText(scale).c_str()),
-				            { "Change item", "Change size", "Revert to the project", "Rebuild current swap" });
+				            { "Change item", "Change size", "Revert to the project", "Refresh swap" });
 				switch (kb.Open()) {
 					case 0:
 						if (!AskItem(p, itemId)) return;

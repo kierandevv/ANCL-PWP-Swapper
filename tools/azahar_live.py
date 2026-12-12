@@ -60,14 +60,27 @@ def projects():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--install", action="store_true")
-    parser.add_argument("--romfs", type=Path, required=PACKAGED, default=ROOT / "game/romfs",
+    parser.add_argument("--choose", action="store_true", help="Pick the RomFS folder in Windows")
+    parser.add_argument("--romfs", type=Path, default=None if PACKAGED else ROOT / "game/romfs",
                         help="Your clean extracted EUR Welcome amiibo RomFS")
     parser.add_argument("--migrate", action="store_true", help="Keep existing PWP replacements")
     args = parser.parse_args()
+    if args.choose:
+        from tkinter import Tk, filedialog
+        window = Tk()
+        window.withdraw()
+        folder = filedialog.askdirectory(title="Select clean EUR WA romfs containing Strc", mustexist=True)
+        window.destroy()
+        if not folder:
+            parser.exit(1, "Setup cancelled.\n")
+        args.romfs = Path(folder)
+    if not args.romfs or not (args.romfs / "Strc/fobj").is_dir():
+        parser.error("Choose your extracted romfs folder containing Strc/fobj")
     install = args.install
     mods = AZ / "load/mods" / TID / "romfs"
-    if not ROM.is_dir() or not mods.is_dir() or not ROM.samefile(mods):
-        raise RuntimeError("Expected linked Azahar and SD folders")
+    link_needed = install and PACKAGED and not os.path.lexists(mods)
+    if not link_needed and (not ROM.is_dir() or not mods.is_dir() or not ROM.samefile(mods)):
+        raise RuntimeError("Azahar mod folder is not linked. See INSTALL.txt. No files changed.")
     if install:
         tasks = subprocess.check_output(["tasklist.exe", "/fo", "csv", "/nh"])
         if b'azahar' in tasks.lower():
@@ -97,6 +110,15 @@ def main():
             raise RuntimeError("Empty plugin build")
         if PACKAGED and (not PLUGIN.exists() or PLUGIN.read_bytes() != build):
             raise RuntimeError("Copy the contents of SD into Azahar's sdmc first")
+        if link_needed:
+            ROM.mkdir(parents=True, exist_ok=True)
+            mods.parent.mkdir(parents=True, exist_ok=True)
+            subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
+                            "New-Item -ItemType Junction -Path $env:PWP_LINK -Target $env:PWP_ROM "
+                            "-ErrorAction Stop | Out-Null"], check=True,
+                           env=dict(os.environ, PWP_LINK=str(mods), PWP_ROM=str(ROM)))
+            if not ROM.samefile(mods):
+                raise RuntimeError("Could not verify the Azahar mod link")
         BACKUP.mkdir(parents=True)
         for source in (PLUGIN, SD / "Vapecord/PWPSwapper.txt"):
             if source.exists():

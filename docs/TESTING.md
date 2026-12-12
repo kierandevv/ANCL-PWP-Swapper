@@ -26,8 +26,8 @@ The older comparison checks a different set of 2,519 files named `int_*` or `rmk
 6. Check the clock face and hands on `3099` and `2D81` at 0.25×, 1× and 3×. The bottom edge should rest at ground level. Check that `2B08` still floats.
 7. Spin the moon (`2B08`) and red shell (`2C90`) on the Tower. Their pivots should stay on the project centre. The audit samples twelve yaw angles and verifies the root position.
 8. Check the crown (`285C`), red cap (`280B`), glasses (`28F5`) and umbrella (`27E6`) on the Tower at different sizes. The lowest point should touch the ground and the centre of the horizontal bounds should match the project centre.
-9. Choose **Rebuild current swap** and apply without changing size. Confirm that the same item and scale survive restarting. On a separate unprepared emulator profile, check that the menu refuses edits.
+9. Choose **Refresh swap** and apply without changing size. Confirm that the same item and scale survive restarting. On a separate unprepared emulator profile, check that the menu refuses edits.
 
 ## Release installer
 
-Close Azahar, build the ZIP and run `python tools/test_release.py` on Windows. It extracts the ZIP to a temporary folder and points the installer at a disposable profile. It checks for conflicting overrides, migrates one file, verifies all 318 slots, rejects repeated installation and checks detection of a missing slot. It reads the developer's clean dump and leaves the normal emulator profile alone.
+Close Azahar, build the ZIP and run `python tools/test_release.py` on Windows. It extracts the ZIP to a temporary folder and points the installer at a disposable profile. It checks both European plugin folders, automatic junction creation and conflicting overrides, migrates one file, verifies all 318 slots, rejects repeated installation and checks detection of a missing slot. It reads the developer's clean dump and leaves the normal emulator profile alone.

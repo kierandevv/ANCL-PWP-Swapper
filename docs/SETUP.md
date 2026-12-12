@@ -50,4 +50,4 @@ Run the installer only once. To import known older PWP swaps, add `--migrate` af
 
 ## Packaging
 
-After building, run `python tools/package_release.py` with Git for Windows on PATH. This checks the pinned Vapecord assets, builds the player ZIP and checksum under `dist/` and prepares a local `dist/GameBanana/` folder. Edit public copy in `release/`. Keep screenshots, archives and backups out of Git. Optional dump inspection tools live in `tools/research/`.
+After building, run `python tools/package_release.py` with Git for Windows on PATH. This checks the pinned Vapecord assets, builds the player ZIP and checksum under `dist/` and prepares a local `dist/GameBanana/<version>/` folder. Edit public copy in `release/`. Keep screenshots, archives and backups out of Git. Optional dump inspection tools live in `tools/research/`.

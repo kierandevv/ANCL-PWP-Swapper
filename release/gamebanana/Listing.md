@@ -6,14 +6,15 @@ Turn your town tower into a giant festive tree, a GameCube drawer or even the mo
 
 Open **Misc → PWP Swapper** in Vapecord. Choose one of 106 project entries, enter an item ID and confirm the size. Try **3094** for the GameCube drawer, **2C9D** for the big festive tree or **2B08** for the moon.
 
-Press B on the project list to apply the starred changes. Only your last confirmed choice per project takes effect. Close the plugin menu outdoors in single player to see your changes. Use **Revert to the project** to restore the original.
+Press B on the project list to apply the starred changes. Only your last confirmed choice per project takes effect. Close the plugin menu outdoors in single player to see your changes. Use **Refresh swap** to regenerate the same item at its current size after updating. Use **Revert to the project** to restore the original.
 
 ## Installation and compatibility
 
-Extract PWP-Swapper-v1.0.0.zip and follow INSTALL.txt. Back up your save, plugins and mods first. This includes a modified Vapecord plugin. Use only one plugin for this game.
+Extract PWP-Swapper-v1.0.1.zip and follow INSTALL.txt. Back up your save, plugins and mods first. This includes a modified Vapecord plugin. Use only one plugin for this game.
 
 - Tested on EUR Welcome amiibo (0004000000198F00) in Azahar 2126.2. Live setup on Windows requires Python 3.10+ and your own clean extracted RomFS.
-- Real 3DS with Luma is experimental. Other regions are unverified.
+- Tested on real 3DS with standard EUR (0004000000086400) and the Welcome amiibo update. Copy the contents of **SD** to the card root. Enable Luma game patching and plugin loading. Both European plugin folders are included.
+- New Azahar users can double-click **Setup Azahar.cmd** after copying the contents of SD to sdmc. Existing Live users can skip setup.
 - Large models may overlap scenery. Lighting, animations and reflections may vary. Avoid conflicting project replacements.
 
 ## Credits

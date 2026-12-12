@@ -15,22 +15,22 @@ Open **Misc → PWP Swapper**, choose a project, enter a hexadecimal item ID and
 
 An asterisk marks an edited project. Edit it again to change your choice or choose **Revert to the project**. **Press B on the project list to apply** the final choice for each project. Close Vapecord to refresh the town. The plugin skips immediate refresh indoors and in multiplayer.
 
-The accepted range is `27E6–30CB`. Earlier entries in the item table have textures only. Models that would sink below the ground are lifted as a unit. Items that already float retain their clearance. Existing replacements made with an older plugin can be regenerated with **Rebuild current swap**.
+The accepted range is `27E6–30CB`. Earlier entries in the item table have textures only. Models that would sink below the ground are lifted as a unit. Items that already float retain their clearance. Existing replacements made with an older plugin can be regenerated with **Refresh swap**.
 
 Headwear, face accessories and umbrellas stand upright and centred. At 1× the longest dimension is limited to 20–32 model units (one tile is 32 units). The size menu scales from that display size. Umbrellas use a fixed upright pose instead of the player's grip animation.
 
 ## Installation
 
-Download the [release ZIP](https://github.com/kierandevv/ANCL-PWP-Swapper/releases/latest) and follow [INSTALL.txt](release/INSTALL.txt). Back up saves, plugins and mods first. This is a modified Vapecord build for **EUR Welcome amiibo (0004000000198F00)**.
+Download the [release ZIP](https://github.com/kierandevv/ANCL-PWP-Swapper/releases/latest) and follow [INSTALL.txt](release/INSTALL.txt). Back up saves, plugins and mods first. This is a modified Vapecord build for **EUR (0004000000086400)** and **EUR Welcome amiibo (0004000000198F00)**.
 
-- **Azahar on Windows** — Prepare Live mode with the bundled helper, Python 3.10+ and a clean extracted RomFS. Existing Live users can update just the plugin. The swapper blocks edits on unprepared emulators to protect originals.
-- **3DS (experimental)** — Enable Luma game patching and plugin loading. Copy the contents of SD to the card root. Keep the emulator's padded replacement files off the console.
+- **Azahar on Windows (EUR WA)** — Copy the contents of SD to sdmc. Prepare Live mode with **Setup Azahar.cmd**, Python 3.10+ and a clean extracted RomFS. Existing Live users can update just the plugin. The swapper blocks edits on unprepared emulators to protect originals.
+- **Nintendo 3DS** — Enable Luma game patching and plugin loading. Copy the contents of SD to the card root. Keep the emulator's padded replacement files off the console.
 
 For development see [Build and installation](docs/SETUP.md). The swap list lives at `sdmc:/Vapecord/PWPSwapper.txt`. The plugin writes model and seasonal texture replacements under `sdmc:/luma/titles/<TitleID>/romfs/Strc/fobj/`. Avoid other mods that replace those same files.
 
 ## Verification
 
-The four examples above and multiple edits before closing the menu were tested in Azahar 2126.2 on EUR Welcome amiibo. Real hardware and other regions remain unverified. See [tests and limitations](docs/TESTING.md).
+The four examples above and multiple edits before closing the menu were tested in Azahar 2126.2 on EUR Welcome amiibo. Standard EUR with the Welcome amiibo update was tested on real 3DS. Other regions remain unverified. See [tests and limitations](docs/TESTING.md).
 
 ## Credits and licence
 
