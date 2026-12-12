@@ -1,0 +1,25 @@
+# Build dependencies and private workspace
+/Vapecord/
+/ctrpf/
+/game/
+/local/
+/before-azahar-live/
+/reference/*
+!/reference/tools/
+/reference/tools/*
+!/reference/tools/build_mod.py
+/dist/
+*.bak
+*.bin
+*.bcres
+*.3ds
+*.cia
+*.3gx
+*.elf
+*.exe
+*.obj
+*.o
+*.zip
+__pycache__/
+*.pyc
+.vscode/

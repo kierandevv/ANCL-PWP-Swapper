@@ -1,0 +1,37 @@
+diff --git a/include/platform/ctrpf/MenuEntryIds.hpp b/include/platform/ctrpf/MenuEntryIds.hpp
+index 60ff907..f5e7d82 100644
+--- a/include/platform/ctrpf/MenuEntryIds.hpp
++++ b/include/platform/ctrpf/MenuEntryIds.hpp
+@@ -230,6 +230,7 @@ namespace CTRPluginFramework {
+ 		constexpr u32 MiscFastGameSpeed = Make(GroupMisc, 0x000B);
+ 		constexpr u32 MiscFastIsabelle = Make(GroupMisc, 0x000C);
+ 		constexpr u32 MiscKeepConnection = Make(GroupMisc, 0x000D);
++		constexpr u32 MiscPWPSwapper = Make(GroupMisc, 0x000E);
+ 
+ 		// Default folder
+ 		constexpr u32 DefaultSeedItemLegit = Make(GroupDefault, 0x0001);
+diff --git a/src/platform/ctrpf/MenuCreate.cpp b/src/platform/ctrpf/MenuCreate.cpp
+index 70ffb4a..da2b7b5 100644
+--- a/src/platform/ctrpf/MenuCreate.cpp
++++ b/src/platform/ctrpf/MenuCreate.cpp
+@@ -7,6 +7,7 @@
+ #include "platform/ctrpf/FolderTypeTextMap.hpp"
+ #include "core/Pretendo/PIALogger.hpp"
+ #include "Files.h"
++#include "features/PWPSwapper.hpp"
+ 
+ #include <unordered_map>
+ 
+@@ -582,6 +583,12 @@ namespace CTRPluginFramework {
+ 		}
+ 		MISC->Append(CreateEntry(TextID::RADIO_PLAYER, radioPlayer , TextID::RADIO_PLAYER_NOTE, MenuEntryId::MiscRadioPlayer)),
+ 		MISC->Append(CreateEntry(TextID::RELOAD_ROOM_NAME, nullptr, ReloadRoomCheat, TextID::RELOAD_ROOM_NOTE, MenuEntryId::MiscReloadRoom)),
++		// PWP Swapper add-on: English-only strings, kept out of the translation files.
++		menu->Callback(RefreshPWPSwaps);
++		MISC->Append(new MenuEntry("PWP Swapper", nullptr, PWPSwapperMenu,
++			"Show any furniture item in place of a public works project, at 0.25x to 3x size.\n"
++			"Needs Luma game patching on (hold SELECT on boot). Swaps stay until you revert them.",
++			MenuEntryId::MiscPWPSwapper)),
+ 		MISC->Append(CreateEntry(TextID::LARGE_FOV, fovlarge, TextID::LARGE_FOV_NOTE, MenuEntryId::MiscLargeFov)),
+ 		MISC->Append(CreateEntry(TextID::MOVE_FURN, roomSeeder, TextID::MOVE_FURN_NOTE, MenuEntryId::MiscMoveFurn)),
+ 		MISC->Append(CreateEntry(TextID::WALK_TALK, walktalkentry, TextID::WALK_TALK_NOTE, MenuEntryId::MiscWalkTalk)),
