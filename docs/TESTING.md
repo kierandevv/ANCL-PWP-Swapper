@@ -12,7 +12,9 @@ python tools/test_converter/verify_pose.py --scale 0.25 --project fobj_bridge_00
 
 The audit checks all 3,456 menu table entries against the local dump. It expects 1,178 texture-only IDs and 2,278 entries with a single 3D model. Each selectable ID is tested at one scale and one project, rotating through all 12 sizes and 106 projects. It checks file sizes, material links, lookup-tree traversal, texture descriptors and encoded image bytes.
 
-The older comparison checks a different set of 2,519 files named `int_*` or `rmk_*`, including files outside the menu table. The pose test checks resting world coordinates. It skips unsupported shapes such as smooth skinning. Animation playback, lighting, placement and GPU rendering require in-game checks.
+The audit also reconstructs every resting vertex, including rigid and weighted bone transforms. Items extending more than 0.05 model units below ground receive a single lift before display. This preserves the relative positions of parts and keeps deliberately airborne items at their existing height. The check compares every transformed vertex with its expected position within 0.001 model units.
+
+The older comparison checks a different set of 2,519 files named `int_*` or `rmk_*`, including files outside the menu table. The separate pose test covers skeletal models at the scale and project requested. Animation playback, lighting, terrain and GPU rendering require in-game checks.
 
 ## In-game regression checks
 
@@ -21,3 +23,6 @@ The older comparison checks a different set of 2,519 files named `int_*` or `rmk
 3. Change two projects, cancel a third edit, and revert one. Verify both season files and the saved list.
 4. Check shared glass, water, flame, mirror and art textures on `2C58`, `2EE1`, `302E`, `305D` and `30CA`. The two missing reflection maps on `301C` and `3099` use the convenience store coffee machine's glass resources. The disk writer uses its first display frame in place of a missing vending-machine texture. These are visual fallbacks.
 5. Repeat on hardware with Luma game patching enabled. Test in single player outdoors. Check that Revert restores the original project.
+6. Check the clock face and hands on `3099` and `2D81` at 0.25×, 1× and 3×. The bottom edge should rest at ground level. Check that `2B08` still floats.
+7. Spin the moon (`2B08`) and red shell (`2C90`) on the Tower. Their pivots should stay on the project centre. The audit samples twelve yaw angles and verifies the root position.
+8. Check the crown (`285C`), red cap (`280B`), glasses (`28F5`) and umbrella (`27E6`) on the Tower at different sizes. The lowest point should touch the ground and the centre of the horizontal bounds should match the project centre.

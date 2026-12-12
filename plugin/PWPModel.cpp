@@ -1,6 +1,7 @@
 #include "features/PWPModel.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <map>
 
@@ -387,10 +388,93 @@ namespace PWPModel {
 			return {};
 		}
 
-		// build_mod.py's way is exact when there is no skeleton, or a single bone at the origin.
+		// Even an identity root can rotate at runtime (moon, red shell, etc.).
+		// Translating the vertices instead of the pivot makes them orbit it.
 		bool needsBoneTransform(Cgfx &g, const std::vector<size_t> &bones) {
 			if (bones.empty()) return false;
-			return bones.size() > 1 || !(g.u32(bones[0] + 4) & BONE_IS_IDENTITY);
+			return bones.size() > 1 || g.u32(28 + 9 * 8) || !(g.u32(bones[0] + 4) & BONE_IS_IDENTITY);
+		}
+
+		enum class Mount { Default, Head, Umbrella };
+
+		Mount mountFor(const std::string &model) {
+			if (model.rfind("umb_", 0) == 0) return Mount::Umbrella;
+			if (model.rfind("cap_", 0) == 0 || model.rfind("hlmt_", 0) == 0 ||
+			    model.rfind("acc_", 0) == 0) return Mount::Head;
+			return Mount::Default;
+		}
+
+		struct Bounds {
+			double low[3] = { 1e30, 1e30, 1e30 };
+			double high[3] = { -1e30, -1e30, -1e30 };
+			void add(const double point[3]) {
+				for (int i = 0; i < 3; ++i) {
+					low[i] = std::min(low[i], point[i]);
+					high[i] = std::max(high[i], point[i]);
+				}
+			}
+		};
+
+		// Head attachments use X up, umbrellas Z up. Rotate the entire rigid
+		// hierarchy once so child translations and normals keep their relationship.
+		void standSkeleton(Cgfx &g, const std::vector<size_t> &bones, Mount mount) {
+			if (mount == Mount::Umbrella) {
+				// A one-frame player grip pose would overwrite the upright root.
+				g.put32(28 + 9 * 8, 0);
+				g.put32(32 + 9 * 8, 0);
+			}
+			const bool head = mount == Mount::Head;
+			const float halfPi = 1.57079632679f;
+			for (size_t b : bones) {
+				if (!g.need(b, 0xD4)) return;
+				if (g.i32(b + 12) < 0) {
+					if (!(g.u32(b + 4) & BONE_IS_IDENTITY)) {
+						g.fail("unsupported attachment root"); return;
+					}
+					g.put32(b + 4, g.u32(b + 4) & ~(BONE_IS_IDENTITY | (1u << 2)));
+					g.putf(b + (head ? 0x34 : 0x2C), head ? halfPi : -halfPi);
+				}
+				for (size_t matrix : {size_t(0x44), size_t(0x74)}) {
+					if (matrix == 0x44 && g.i32(b + 12) >= 0) continue;
+					for (size_t col = 0; col < 4; ++col) {
+						size_t a = b + matrix + 4 * col + (head ? 0 : 16);
+						float first = g.f32(a), second = g.f32(a + 16);
+						g.putf(a, head ? -second : second);
+						g.putf(a + 16, head ? first : -first);
+					}
+				}
+			}
+		}
+
+		// Unrigged headwear stores positions as floats or signed packed values.
+		// Rotate normals too, preserving their scales and the original winding.
+		void standAttribute(Cgfx &g, size_t attr, size_t raw, size_t size, size_t stride) {
+			uint32_t fmt = g.u32(attr + 0x24);
+			size_t width = fmt == 0x1406 ? 4 : fmt == 0x1402 ? 2 : 1;
+			size_t off = g.u32(attr + 0x30);
+			if ((fmt != 0x1406 && fmt != 0x1402 && fmt != 0x1400) ||
+			    g.u32(attr + 0x28) != 3 || stride < 3 * width || off > stride - 3 * width ||
+			    size % stride || raw < g.imagStart + 8 || !g.need(raw, size)) {
+				g.fail("invalid attachment attribute"); return;
+			}
+			for (size_t q = raw + off; q < raw + size; q += stride) {
+				if (width == 4) {
+					float x = g.f32(q);
+					g.putf(q, -g.f32(q + 4));
+					g.putf(q + 4, x);
+				} else if (width == 2) {
+					int16_t x = static_cast<int16_t>(g.u16(q));
+					int16_t y = static_cast<int16_t>(g.u16(q + 2));
+					int16_t neg = y == INT16_MIN ? INT16_MAX : -y;
+					std::memcpy(&g.d[q], &neg, 2);
+					std::memcpy(&g.d[q + 2], &x, 2);
+				} else {
+					uint8_t x = g.d[q];
+					int8_t y = static_cast<int8_t>(g.d[q + 1]);
+					g.d[q] = y == INT8_MIN ? INT8_MAX : -y;
+					g.d[q + 1] = x;
+				}
+			}
 		}
 
 		void transformBones(Cgfx &g, const std::vector<size_t> &bones, double scale, const double offset[3]) {
@@ -413,13 +497,67 @@ namespace PWPModel {
 			}
 		}
 
-		// Maths in double, like the Python version, so both round identically.
-		// `shapeOffset` is added to each shape's PositionOffset; `boundsOffset` to its bounding box.
-		void transformShapes(Cgfx &g, double scale, const double shapeOffset[3], const double boundsOffset[3]) {
+		double component(Cgfx &g, size_t at, uint32_t fmt) {
+			if (fmt == 0x1406) return g.f32(at);
+			if (fmt == 0x1402) return static_cast<int16_t>(g.u16(at));
+			if (!g.need(at, 1)) return 0;
+			return fmt == 0x1400 ? static_cast<int8_t>(g.d[at]) : g.d[at];
+		}
+
+		// Rigid vertices start in bone space. Stored world matrices are often
+		// placeholders, so walk the local transforms up to the root.
+		double jointHeight(Cgfx &g, const std::vector<size_t> &bones, uint32_t joint,
+		                   const double source[3], bool smooth, Bounds *bounds) {
+			if (joint >= bones.size()) { g.fail("invalid bone index"); return 0; }
+			double point[3];
+			if (smooth) {
+				// Smooth vertices start in bind space. Each weighted joint needs
+				// its own inverse bind before applying the current pose.
+				for (int row = 0; row < 3; ++row) {
+					size_t m = bones[joint] + 0xA4 + 16 * row;
+					point[row] = g.f32(m) * source[0] + g.f32(m + 4) * source[1] +
+					             g.f32(m + 8) * source[2] + g.f32(m + 12);
+				}
+			} else std::copy(source, source + 3, point);
+			int32_t index = joint;
+			for (size_t depth = 0; index >= 0; ++depth) {
+				if (depth >= bones.size() || static_cast<size_t>(index) >= bones.size()) {
+					g.fail("invalid bone hierarchy"); return 0;
+				}
+				size_t b = bones[index];
+				double next[3];
+				for (int row = 0; row < 3; ++row) {
+					size_t m = b + 0x44 + 16 * row;
+					next[row] = g.f32(m) * point[0] + g.f32(m + 4) * point[1] +
+					            g.f32(m + 8) * point[2] + g.f32(m + 12);
+				}
+				std::copy(next, next + 3, point);
+				index = g.i32(b + 0x0C);
+			}
+			if (bounds) bounds->add(point);
+			return point[1];
+		}
+
+		// Measure the original pose before scaling each buffer. A single minimum
+		// across all shapes keeps clock hands, drawers and other parts together.
+		void scaleVertices(Cgfx &g, double scale, const std::vector<size_t> &bones, double &bottom, Bounds *bounds = nullptr) {
 			long i = 0;
 			while (!g.bad && (i = g.find("SOBJ", i + 1)) >= 0) {
 				if (i < 4 || g.u32(i - 4) != 0x10000001) continue; // separate-data shapes only
 				size_t s = i - 4;
+				if (g.u32(s + 0x2C) != 1) { g.fail("unsupported submesh layout"); return; }
+				size_t sm = g.ptr(g.ptr(s + 0x30));
+				uint32_t skin = g.u32(sm + 8), count = g.u32(sm);
+				size_t palette = g.ptr(sm + 4);
+				bool skinned = !bones.empty();
+				if (bounds && !skinned) {
+					float x = g.f32(s + 0x20);
+					g.putf(s + 0x20, -g.f32(s + 0x24));
+					g.putf(s + 0x24, x);
+				}
+				if (skinned && (!count || count > bones.size() || !g.need(palette, 4 * count))) {
+					g.fail("invalid bone palette"); return;
+				}
 				size_t vlist = g.ptr(s + 0x3C);
 				for (uint32_t b = 0; b < g.u32(s + 0x38) && !g.bad; b++) {
 					size_t v = g.ptr(vlist + 4 * b);
@@ -431,6 +569,10 @@ namespace PWPModel {
 					for (uint32_t a = 0; a < g.u32(v + 0x28) && !g.bad; a++) {
 						size_t at = g.ptr(alist + 4 * a);
 						uint32_t usage = g.u32(at + 4), fmt = g.u32(at + 0x24), n = g.u32(at + 0x28);
+						if (bounds && !skinned && (usage == 0 || usage == 1)) {
+							standAttribute(g, at, raw, size, stride);
+							if (g.bad) return;
+						}
 						if (usage != 0) continue; // 0 = position
 						if (!knownFormat(fmt)) { g.fail("unsupported vertex attribute format"); return; }
 						if (n != 3) { g.fail("position attribute isn't xyz"); return; }
@@ -438,6 +580,53 @@ namespace PWPModel {
 						if (!stride || size % stride || raw < g.imagStart + 8 || !g.need(raw, size) ||
 						    stride < width || g.u32(at + 0x30) > stride - width) {
 							g.fail("invalid position buffer"); return;
+						}
+						size_t boneOffset = 0, weightOffset = 0, influences = 1;
+						if (skinned && count > 1) {
+							size_t indices = 0, weights = 0;
+							for (uint32_t j = 0; j < g.u32(v + 0x28) && !g.bad; ++j) {
+								size_t attr = g.ptr(alist + 4 * j);
+								uint32_t kind = g.u32(attr + 4);
+								if (kind != 7 && kind != 8) continue;
+								uint32_t type = g.u32(attr + 0x24), lanes = g.u32(attr + 0x28);
+								size_t off = g.u32(attr + 0x30);
+								if ((type != 0x1401 && !(kind == 7 && type == 0x1400)) ||
+								    !lanes || lanes > 4 || lanes > stride || off > stride - lanes) {
+									g.fail("invalid skinning attribute"); return;
+								}
+								if (kind == 7) { indices = lanes; boneOffset = off; }
+								else { weights = lanes; weightOffset = off; }
+							}
+							if (!indices || (indices > 1 && (skin != 2 || weights != indices))) {
+								g.fail("invalid skinning layout"); return;
+							}
+							influences = indices;
+						}
+						const size_t step = width / 3, pos = g.u32(at + 0x30);
+						const double factor = g.f32(at + 0x2C);
+						for (size_t q = raw; q < raw + size && !g.bad; q += stride) {
+							double point[3] = {};
+							for (int c = 0; c < 3; ++c) {
+								if (!bounds && !skinned && c != 1) continue;
+								point[c] = component(g, q + pos + step * c, fmt) * factor + g.f32(s + 0x20 + 4 * c);
+							}
+							if (bounds && !skinned) bounds->add(point);
+							double y = point[1];
+							if (skinned) {
+								double total = 0, weighted = 0;
+								for (size_t j = 0; j < influences; ++j) {
+									double w = influences > 1 ? g.d[q + weightOffset + j] : 1;
+									if (!w) continue;
+									size_t local = count > 1 ? g.d[q + boneOffset + j] : 0;
+									if (local >= count) { g.fail("invalid vertex bone index"); return; }
+									weighted += w * jointHeight(g, bones, g.u32(palette + local * 4), point, skin == 2, bounds);
+									total += w;
+								}
+								if (!total) { g.fail("empty vertex weights"); return; }
+								y = weighted / total;
+							}
+							if (!std::isfinite(y)) { g.fail("invalid vertex height"); return; }
+							bottom = std::min(bottom, y);
 						}
 						if (scale == 1.0) continue;
 						if (fmt == 0x1406 && g.f32(at + 0x2C) == 1.0f) {
@@ -455,10 +644,28 @@ namespace PWPModel {
 						}
 					}
 				}
+			}
+		}
+
+		void positionShapes(Cgfx &g, double scale, const double shapeOffset[3], const double boundsOffset[3], const Bounds *bounds) {
+			long i = 0;
+			while (!g.bad && (i = g.find("SOBJ", i + 1)) >= 0) {
+				if (i < 4 || g.u32(i - 4) != 0x10000001) continue;
+				size_t s = i - 4;
 				for (int c = 0; c < 3; c++)
 					g.putf(s + 0x20 + 4 * c, static_cast<float>(g.f32(s + 0x20 + 4 * c) * scale + shapeOffset[c]));
 				if (g.i32(s + 0x1C)) {
 					size_t obb = g.ptr(s + 0x1C);
+					if (bounds) {
+						// Use the upright model's full box for each part to prevent
+						// premature culling from the original sideways bounds.
+						for (int c = 0; c < 3; ++c) {
+							g.putf(obb + 4 + 4*c, (bounds->low[c] + bounds->high[c]) * 0.5 * scale + boundsOffset[c]);
+							g.putf(obb + 0x34 + 4*c, (bounds->high[c] - bounds->low[c]) * scale);
+							for (int j = 0; j < 3; ++j) g.putf(obb + 0x10 + 4*(c*3+j), c == j ? 1.f : 0.f);
+						}
+						continue;
+					}
 					for (int c = 0; c < 3; c++) {
 						g.putf(obb + 4 + 4 * c, static_cast<float>(g.f32(obb + 4 + 4 * c) * scale + boundsOffset[c]));
 						g.putf(obb + 0x34 + 4 * c, static_cast<float>(g.f32(obb + 0x34 + 4 * c) * scale));
@@ -476,11 +683,13 @@ namespace PWPModel {
 		if (g.size() < 0x20 || std::memcmp(&model[0], "CGFX", 4) != 0) g.fail("not a CGFX model");
 		if (!g.bad) g.findDataAreas();
 
+		Mount mount = Mount::Default;
 		// 1) Model + animation name -> project name, and fix the dictionary lookup bits.
 		if (!g.bad) {
 			std::vector<std::string> models = g.dictNames(0);
 			if (models.size() != 1) g.fail("expected exactly 1 model in the file");
 			else {
+				mount = mountFor(models[0]);
 				g.splitTextures(season, load);
 				if (!g.bad) g.renameModel(models[0], project);
 			}
@@ -499,13 +708,33 @@ namespace PWPModel {
 			double offset[3];
 			footprintOffset(footprint, offset);
 			std::vector<size_t> bones = skeletonBones(g);
-			if (needsBoneTransform(g, bones)) {
+			double bottom = 0;
+			Bounds box;
+			Bounds *bounds = mount == Mount::Default ? nullptr : &box;
+			if (bounds) {
+				if (!bones.empty()) standSkeleton(g, bones, mount);
+				scaleVertices(g, 1, bones, bottom, bounds);
+				double span = 0;
+				for (int c = 0; c < 3; ++c) span = std::max(span, box.high[c] - box.low[c]);
+				if (!(span > 0)) g.fail("empty wearable model");
+				if (!g.bad) {
+					// At 1x keep normal-sized headwear, enlarge tiny accessories
+					// and fit oversized pieces within a single 32-unit tile.
+					scale *= std::clamp(span, 20.0, TILE) / span;
+					for (int c : {0, 2}) offset[c] -= (box.low[c] + box.high[c]) * 0.5 * scale;
+					offset[1] = -box.low[1] * scale;
+				}
+			}
+			if (!bounds || scale != 1.f) scaleVertices(g, scale, bones, bottom);
+			// Ignore tiny modelling errors. Preserve positive clearance (e.g. the moon).
+			if (!bounds && bottom < -0.05) offset[1] = -bottom * scale;
+			if (!g.bad && needsBoneTransform(g, bones)) {
 				const double none[3] = { 0.0, 0.0, 0.0 };
-				transformShapes(g, scale, none, offset);
+				positionShapes(g, scale, none, offset, bounds);
 				transformBones(g, bones, scale, offset);
 			}
 			else {
-				transformShapes(g, scale, offset, offset);
+				positionShapes(g, scale, offset, offset, bounds);
 			}
 		}
 

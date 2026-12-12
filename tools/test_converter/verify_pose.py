@@ -1,13 +1,13 @@
 """Check converted models keep their shape: every vertex's resting world position must become
-scale * original + offset (offset = the project's footprint centring).
+scale * original + footprint offset + a shared lift for below-ground models.
 
 Usage: python tools/test_converter/verify_pose.py [--old] [--scale S] [--project P] [model ...]
   --old   check reference/tools/build_mod.py instead of the C++ converter (shows what it broke)
 Default: every furniture model with a skeleton, Tower, scale 1.5.
 
 Positions are rebuilt from the vertex data (float or compressed), the shape's PositionOffset and
-the bones' local matrices chained to the root. Shapes with smooth skinning or several sub-meshes
-are skipped (each vertex's bone can't be read without walking the index buffers).
+the bones' local matrices chained to the root. Smooth vertices are in bind space at rest.
+Shapes with several sub-meshes require walking index buffers and are skipped.
 """
 import math
 import os
@@ -78,36 +78,83 @@ def world_positions(d):
         sm = ptr(d, sm_list) if nsm else None
         skin = u32(d, sm + 8) if sm else 0
         sm_bones = [u32(d, ptr(d, sm + 4) + 4 * j) for j in range(u32(d, sm))] if sm and u32(d, sm) else []
-        if worlds and (nsm != 1 or skin == 2):
+        if nsm != 1:
             skipped += 1
             continue
+        if worlds and skin == 2:
+            # Some models have scaled joints. Apply each joint's inverse bind
+            # and current world matrix before blending by the vertex weights.
+            bones = bones_of(d)
+            bind = [mul(worlds[i], mat(d, bones[i] + 0xA4)) for i in sm_bones]
         vlist = ptr(d, s + 0x3C)
         for k in range(u32(d, s + 0x38)):
             v = ptr(d, vlist + 4 * k)
             if u32(d, v) != 0x40000002:
                 continue
             size, raw, stride = u32(d, v + 0x14), ptr(d, v + 0x18), u32(d, v + 0x24)
-            pos = bone = None
+            pos = bone = weights = None
             for a in range(u32(d, v + 0x28)):
-                at = ptr(d, v + 0x2C) if False else ptr(d, ptr(d, v + 0x2C) + 4 * a)
+                at = ptr(d, ptr(d, v + 0x2C) + 4 * a)
                 usage, fmt, n = u32(d, at + 4), u32(d, at + 0x24), u32(d, at + 0x28)
                 sc, off = struct.unpack_from("<f", d, at + 0x2C)[0], u32(d, at + 0x30)
                 if usage == 0:
                     pos = (fmt, n, sc, off)
                 elif usage == 7:
-                    bone = (fmt, off)
+                    bone = (fmt, off, n)
+                elif usage == 8:
+                    weights = (fmt, off, n, sc)
             if not pos:
                 continue
             ch, sz = FMT[pos[0]]
             for q in range(raw, raw + size, stride):
                 p = [struct.unpack_from("<" + ch, d, q + pos[3] + sz * c)[0] * pos[2] + po[c] for c in range(3)]
-                if worlds:
+                if worlds and skin == 2:
+                    assert bone and bone[0] == 0x1401
+                    blend = [0.0] * 3
+                    total = 0.0
+                    for j in range(bone[2]):
+                        if weights:
+                            assert weights[0] == 0x1401 and weights[2] == bone[2]
+                            weight = d[q + weights[1] + j] * weights[3]
+                        else:
+                            assert bone[2] == 1
+                            weight = 1.0
+                        if weight:
+                            xyz = apply(bind[d[q + bone[1] + j]], p)
+                            blend = [a + weight * b for a, b in zip(blend, xyz)]
+                            total += weight
+                    assert total > 0
+                    p = [a / total for a in blend]
+                elif worlds:
                     bi = 0
                     if skin == 1 and bone:
                         bi = struct.unpack_from("<" + FMT[bone[0]][0], d, q + bone[1])[0]
                     p = apply(worlds[sm_bones[bi] if sm_bones else 0], p)
                 out.append(p)
     return out, skipped
+
+
+WEARABLES = ("cap_", "hlmt_", "acc_", "umb_")
+
+
+def expected_pose(item, points, scale, centre, old=False):
+    offset = list(centre)
+    if not old and item.startswith(WEARABLES):
+        if item.startswith("umb_"):
+            points = [(x, z, -y) for x, y, z in points]
+        else:
+            points = [(-y, x, z) for x, y, z in points]
+        span = max(max(axis) - min(axis) for axis in zip(*points))
+        scale *= max(20, min(32, span)) / span
+        for j in (0, 2):
+            axis = [pt[j] for pt in points]
+            offset[j] -= (max(axis) + min(axis)) * scale / 2
+        offset[1] = -min(pt[1] for pt in points) * scale
+    elif not old:
+        bottom = min(pt[1] for pt in points)
+        if bottom < -0.05:
+            offset[1] -= bottom * scale
+    return [[x * scale + o for x, o in zip(p, offset)] for p in points]
 
 
 def convert(item, project, scale, old, tmp):
@@ -151,7 +198,8 @@ def main():
             if not a or len(a) != len(b):
                 untested += 1
                 continue
-            err = max(math.dist([x * scale + o for x, o in zip(p, offset)], q) for p, q in zip(a, b))
+            expected = expected_pose(item, a, scale, offset, old)
+            err = max(math.dist(p, q) for p, q in zip(expected, b))
             if err < 0.05:
                 ok += 1
             else:
@@ -162,7 +210,7 @@ def main():
           f"{ok} correct, {bad} wrong shape, {refused} refused, {untested} not checkable")
     for err, item in worst[:10]:
         print(f"  off by up to {err:.1f} units: {item}")
-    sys.exit(1 if bad else 0)
+    sys.exit(1 if bad or (not old and (refused or untested)) else 0)
 
 
 if __name__ == "__main__":
